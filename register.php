@@ -1,20 +1,42 @@
 <?php
-require __DIR__ . '/vendor/autoload.php';
+require 'firebase_config.php';
 
-use Kreait\Firebase\Factory;
-use Kreait\Firebase\Auth;
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $email = $_POST["email"];
+    $password = $_POST["password"];
 
-$factory = (new Factory)->withServiceAccount(__DIR__ . '/firebase_credentials.json');
-$auth = $factory->createAuth();
+    try {
+        $userProperties = [
+            'email' => $email,
+            'password' => $password,
+        ];
 
-//Dummy data
-$email = "testuser@example.com";
-$password = "Password123";
+        $createdUser = $auth->createUser($userProperties);
 
-try {
-    $user = $auth->createUserWithEmailAndPassword($email,$password);
-    echo "User registered successfully: " . $user->uid;
-}catch (Exception $e){
-    echo "Error: " . $e->getMessage();
+        // URL Redirect setelah user klik link verifikasi
+        $actionCodeSettings = [
+            'continueUrl' => 'http://localhost/cloud-computing/phpmailer/verify.php?email=' . urlencode($email),
+            'handleCodeInApp' => false,
+        ];
+
+        $auth->sendEmailVerificationLink($email, $actionCodeSettings);
+
+        // Simpan ke database
+        $userData = [
+            'email' => $email,
+            'is_verified' => false
+        ];
+        $database->getReference('users/' . md5($email))->set($userData);
+
+        echo "Registrasi berhasil! Cek email untuk verifikasi.";
+    } catch (\Kreait\Firebase\Exception\AuthException $e) {
+        echo "Error: " . $e->getMessage();
+    }
 }
 ?>
+
+<form method="POST">
+    Email: <input type="email" name="email" required><br>
+    Password: <input type="password" name="password" required><br>
+    <button type="submit">Register</button>
+</form>

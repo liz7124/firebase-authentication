@@ -1,20 +1,33 @@
 <?php
-require __DIR__ . '/vendor/autoload.php';
+require 'firebase_config.php';
 
-use Kreait\Firebase\Factory;
-use Kreait\Firebase\Auth;
+session_start();
 
-$factory = (new Factory)->withServiceAccount(__DIR__ . '/firebase_credentials.json');
-$auth = $factory->createAuth();
-
-$email = "testuser@example.com";
-$password = "Password123";
+// Ambil data dari form
+$email = $_POST["email"];
+$password = $_POST["password"];
 
 try {
-    $singInResult = $auth->signInWithEmailAndPassword($email,$password);
-    echo "Login successful! User ID: " . $singInResult->firebaseUserId();
-}catch (Exception $e){
-    echo "Login failed: " . $e->getMessage();
-}
+    // Login dengan Firebase Authentication
+    $user = $auth->getUserByEmail($email);
 
+    // Cek apakah email sudah diverifikasi
+    if (!$user->emailVerified) {
+        echo "<script>alert('Email belum diverifikasi. Silakan cek email Anda.'); window.location.href='login.php';</script>";
+        exit();
+    }
+
+    // Ambil data user dari Firebase Realtime Database
+    $userData = $database->getReference('users/' . md5($email))->getValue();
+
+    if ($userData && isset($userData['is_verified']) && $userData['is_verified'] == true) {
+        // Simpan sesi login
+        $_SESSION['user'] = $email;
+        echo "<script>alert('Login berhasil!'); window.location.href='dashboard.php';</script>";
+    } else {
+        echo "<script>alert('Email belum diverifikasi di database.'); window.location.href='login.php';</script>";
+    }
+} catch (\Kreait\Firebase\Exception\AuthException $e) {
+    echo "Error: " . $e->getMessage();
+}
 ?>
